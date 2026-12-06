@@ -11,12 +11,20 @@ final class UnmarkedSqlTransaction implements SqlTransaction
 {
     use RecordsCalls;
 
+    /** @var list<callable(): void> registered, never run: this fixture models no commit outcome */
+    public array $afterCommit = [];
+
     public function commit(): void
     {
     }
 
     public function rollback(): void
     {
+    }
+
+    public function afterCommit(callable $callback): void
+    {
+        $this->afterCommit[] = $callback;
     }
 
     public function isActive(): bool

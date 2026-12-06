@@ -14,6 +14,9 @@ final class SpyMysqlTransaction implements MysqlTransaction
 {
     use RecordsCalls;
 
+    /** @var list<callable(): void> registered, never run: this fixture models no commit outcome */
+    public array $afterCommit = [];
+
     public bool $active = true;
 
     public function commit(): void
@@ -24,6 +27,11 @@ final class SpyMysqlTransaction implements MysqlTransaction
     public function rollback(): void
     {
         $this->active = false;
+    }
+
+    public function afterCommit(callable $callback): void
+    {
+        $this->afterCommit[] = $callback;
     }
 
     public function isActive(): bool
