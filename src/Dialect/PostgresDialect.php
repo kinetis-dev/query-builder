@@ -12,7 +12,7 @@ final class PostgresDialect implements Dialect
     #[\Override]
     public function quoteIdentifier(string $identifier): string
     {
-        // Fast path for the overwhelmingly common shape — a plain,
+        // Fast path for the overwhelmingly common shape: a plain,
         // unqualified identifier with nothing to escape. Identifier
         // quoting runs several times per compiled query, so the
         // explode/array_map/implode machinery below is reserved for
@@ -97,7 +97,7 @@ final class PostgresDialect implements Dialect
         }
 
         // Same policy as MySqlDialect: strings (and everything else)
-        // always bind — the native pgsql driver's execute() uses real
+        // always bind; the native pgsql driver's execute() uses real
         // server-side parameters, so inlining buys nothing worth the
         // escaping responsibility.
         return null;

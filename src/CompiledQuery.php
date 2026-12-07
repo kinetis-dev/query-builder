@@ -9,7 +9,7 @@ namespace Kinetis\QueryBuilder;
  * the exact SQL string to run, and the bound parameter list in the exact
  * order its "?" placeholders appear in that string. Building both together,
  * in one pass, in every compile method is what guarantees the two always
- * line up — see Query's own class docblock.
+ * line up; see Query's own class docblock.
  */
 final readonly class CompiledQuery
 {

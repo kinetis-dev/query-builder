@@ -52,7 +52,7 @@ final class Conditions
     /**
      * A null $value follows SQL's own null semantics instead of binding:
      * `=` compiles to IS NULL, `!=` and `<>` to IS NOT NULL, neither with a
-     * placeholder. Every other operator against null is rejected —
+     * placeholder. Every other operator against null is rejected:
      * `column > NULL` is never true for any row, so it can only be a
      * mistake.
      *

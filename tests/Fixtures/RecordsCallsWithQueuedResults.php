@@ -11,7 +11,7 @@ use LogicException;
 /**
  * RecordsCalls' own "always EmptySqlResult" replaced with a caller-
  * supplied queue, one result per query()/execute() call in the order
- * they're made — the way to drive the branches a zero-row result never
+ * they're made: the way to drive the branches a zero-row result never
  * reaches, such as cursorPaginate()'s hasMore=true, without a live
  * database.
  */

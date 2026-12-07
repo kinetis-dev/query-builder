@@ -11,7 +11,7 @@ use LogicException;
 
 /**
  * Satisfies Query's PostgresLink|PostgresLink constructor type for pure
- * query-*building* tests, which never actually call execute()/query() —
+ * query-*building* tests, which never actually call execute()/query();
  * only the compiled SQL/params are under test, no live database
  * involved. Every method that would need a real connection throws, so a
  * test accidentally exercising execution fails loudly instead of

@@ -43,7 +43,7 @@ final class CursorPaginateTest extends TestCase
             $host = \getenv('MYSQL_HOST');
 
             if ($host === false) {
-                self::markTestSkipped('MYSQL_HOST is not set — real-backend tests are environment-gated.');
+                self::markTestSkipped('MYSQL_HOST is not set; real-backend tests are environment-gated.');
             }
 
             return new MysqliAsyncClient(
@@ -58,7 +58,7 @@ final class CursorPaginateTest extends TestCase
         $host = \getenv('POSTGRES_HOST');
 
         if ($host === false) {
-            self::markTestSkipped('POSTGRES_HOST is not set — real-backend tests are environment-gated.');
+            self::markTestSkipped('POSTGRES_HOST is not set; real-backend tests are environment-gated.');
         }
 
         return new PgsqlAsyncClient(
@@ -96,7 +96,7 @@ final class CursorPaginateTest extends TestCase
 
     /**
      * A qualified cursor column is selected under the caller's alias,
-     * read back from it, and stripped from the delivered rows — so a
+     * read back from it, and stripped from the delivered rows, so a
      * wildcard projection comes back holding exactly the table's own
      * columns.
      */
@@ -139,8 +139,8 @@ final class CursorPaginateTest extends TestCase
     /**
      * The cursor filter is compiled as `(existing predicate) AND
      * cursorColumn > ?`. Appended flat to a predicate containing an OR,
-     * SQL precedence would bind it to the last arm alone, and n1 —
-     * matching the first arm — would come back on every page.
+     * SQL precedence would bind it to the last arm alone, and n1,
+     * matching the first arm, would come back on every page.
      */
     #[DataProvider('backends')]
     public function test_a_cursor_after_an_or_filter_does_not_repeat_a_delivered_row(string $backend): void
@@ -169,8 +169,8 @@ final class CursorPaginateTest extends TestCase
     }
 
     /**
-     * An unqualified cursor column needs no alias — its own name is
-     * already the row key — and is added to a narrowed projection only
+     * An unqualified cursor column needs no alias (its own name is
+     * already the row key) and is added to a narrowed projection only
      * to be stripped back out.
      */
     #[DataProvider('backends')]

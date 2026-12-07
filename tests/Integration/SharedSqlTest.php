@@ -61,7 +61,7 @@ final class SharedSqlTest extends TestCase
             $host = \getenv('MYSQL_HOST');
 
             if ($host === false) {
-                self::markTestSkipped('MYSQL_HOST is not set — real-backend tests are environment-gated.');
+                self::markTestSkipped('MYSQL_HOST is not set; real-backend tests are environment-gated.');
             }
 
             $link = new MysqliAsyncClient(
@@ -75,7 +75,7 @@ final class SharedSqlTest extends TestCase
             $host = \getenv('POSTGRES_HOST');
 
             if ($host === false) {
-                self::markTestSkipped('POSTGRES_HOST is not set — real-backend tests are environment-gated.');
+                self::markTestSkipped('POSTGRES_HOST is not set; real-backend tests are environment-gated.');
             }
 
             $link = new PgsqlAsyncClient(

@@ -23,7 +23,7 @@ final class QueryBuilderException extends RuntimeException
     /**
      * update(), increment(), decrement() and delete() compile the table
      * and the WHERE clause only. $clauses names the state the caller
-     * accumulated that they would drop — dropping it would widen the
+     * accumulated that they would drop; dropping it would widen the
      * statement to every row the WHERE clause alone matches.
      *
      * @param list<string> $clauses

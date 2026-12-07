@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 /**
  * paginate()/cursorPaginate() arguments that leave pagination without a
- * meaning — a non-positive page/perPage, a clause the cursor would
+ * meaning: a non-positive page/perPage, a clause the cursor would
  * contradict, an ambiguous cursor alias. A caller-argument failure,
  * thrown before any SQL runs, unlike QueryBuilderException's refusals of
  * a query's own shape.
@@ -46,7 +46,7 @@ final class InvalidPaginationException extends InvalidArgumentException
             "cursorPaginate() needs a \$cursorAlias for the qualified cursor column \"{$cursorColumn}\": both "
             . 'MySQL and Postgres report it under its bare name, which another selected column of that name '
             . 'would silently overwrite in the returned row. Pass a name nothing else in the projection uses '
-            . "— cursorAlias: '" . str_replace('.', '_', $cursorColumn) . "', say.",
+            . "(cursorAlias: '" . str_replace('.', '_', $cursorColumn) . "', say).",
         );
     }
 

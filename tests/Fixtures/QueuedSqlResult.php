@@ -9,7 +9,7 @@ use Kinetis\Persistence\Contract\SqlResult;
 use Traversable;
 
 /**
- * A fixed, caller-supplied set of rows — the fast-unit-level counterpart
+ * A fixed, caller-supplied set of rows: the fast-unit-level counterpart
  * to a real backend returning data, used to reach the branches a spy's
  * own empty result never does (see QueuedRowsMysqlLink). Iteration via
  * foreach and fetchRow() do not share a cursor, matching the real

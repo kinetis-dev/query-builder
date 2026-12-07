@@ -22,7 +22,7 @@ final class MySqlDialect implements Dialect
     #[\Override]
     public function quoteIdentifier(string $identifier): string
     {
-        // Fast path for the overwhelmingly common shape — a plain,
+        // Fast path for the overwhelmingly common shape: a plain,
         // unqualified identifier with nothing to escape. Identifier
         // quoting runs several times per compiled query, so the
         // explode/array_map/implode machinery below is reserved for
@@ -66,8 +66,8 @@ final class MySqlDialect implements Dialect
     }
 
     /**
-     * Not INSERT IGNORE, which also downgrades other failures — a NOT NULL
-     * or foreign-key violation, a value out of range — to warnings and
+     * Not INSERT IGNORE, which also downgrades other failures (a NOT NULL
+     * or foreign-key violation, a value out of range) to warnings and
      * writes the row anyway. Assigning a column to itself resolves the
      * unique-key conflict and nothing else.
      */
@@ -121,7 +121,7 @@ final class MySqlDialect implements Dialect
             return $value ? '1' : '0';
         }
 
-        // null, float, string, ... — always bound as a real parameter.
+        // null, float, string, ...: always bound as a real parameter.
         // A float's (string) cast can produce "NAN"/"INF", neither a
         // valid SQL literal, and a safe string literal depends on
         // connection charset/SQL-mode state this class does not know.

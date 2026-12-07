@@ -50,7 +50,7 @@ function run(string $backend, $link): void
     check("{$backend}: whereIn() filters correctly", count(new Query($link)->table('items')->whereIn('name', ['item1', 'item2', 'item3'])->get()) === 3);
     check("{$backend}: whereIn() with an empty array returns zero rows, not a SQL error", count(new Query($link)->table('items')->whereIn('name', [])->get()) === 0);
 
-    // A null predicate compiles to IS NULL / IS NOT NULL — the one form
+    // A null predicate compiles to IS NULL / IS NOT NULL, the one form
     // that matches anything at all, which `= NULL` never does.
     check("{$backend}: where(=, null) matches the rows whose column is null", new Query($link)->table('items')->where('note', '=', null)->count() === 20);
     check("{$backend}: where(!=, null) matches the rows whose column is set", new Query($link)->table('items')->where('note', '!=', null)->count() === 5);
@@ -68,7 +68,7 @@ function run(string $backend, $link): void
     $deleted = new Query($link)->table('items')->where('id', '=', $id)->delete();
     check("{$backend}: delete() reports 1 affected row", $deleted === 1);
 
-    // Offset pagination — back to 25 rows now that the extra insert was deleted.
+    // Offset pagination: back to 25 rows now that the extra insert was deleted.
     $page = new Query($link)->table('items')->orderBy('id')->paginate(perPage: 10, page: 2);
     check("{$backend}: paginate() page 2 has 10 rows", count($page->data) === 10);
     check("{$backend}: paginate() page 2 starts where the ordered page 1 ended", $page->data[0]['name'] === 'item11');

@@ -16,8 +16,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Query::run()'s own dispatch — inline as a literal via query(), or bind
- * via execute() — verified here purely at the "which method, with what
+ * Query::run()'s own dispatch (inline as a literal via query(), or bind
+ * via execute()), verified here purely at the "which method, with what
  * final SQL" level, against a spy that records calls instead of talking
  * to a real database. Only charset-independent literals (ints, bools)
  * are ever inlined; strings and everything else bind as real
@@ -206,7 +206,7 @@ final class InlineLiteralsTest extends TestCase
     public function test_insert_with_a_string_value_binds_every_value(): void
     {
         // One uninlinable value sends the whole statement down the
-        // execute() path — never a half-inlined mix.
+        // execute() path, never a half-inlined mix.
         $spy = new SpyMysqlLink();
         new Query($spy)->table('items')->insert(['id' => 1, 'name' => 'alice']);
 
@@ -271,13 +271,13 @@ final class InlineLiteralsTest extends TestCase
 
     /**
      * PDO PostgreSQL parses a bare "?" as a placeholder and turns "??"
-     * into a literal "?" — PostgreSQL's own jsonb operator; native
+     * into a literal "?" (PostgreSQL's own jsonb operator); native
      * ext-pgsql sends both strings verbatim, so a raw "??" only reaches
      * PostgreSQL as that operator through persistence's execute(), whose
      * placeholder scanner applies the "??" escape. A raw "??" with
      * nothing to bind must still reach execute() with an empty parameter
      * list rather than being routed to query() as a zero-parameter
-     * statement — see Query::run().
+     * statement; see Query::run().
      */
     public function test_a_raw_question_mark_with_no_params_still_reaches_execute_on_postgres(): void
     {

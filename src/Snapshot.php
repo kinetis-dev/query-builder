@@ -17,7 +17,7 @@ final readonly class Snapshot
     /**
      * @param list<mixed> $params
      * @param bool $isLimited whether the SQL carries LIMIT or OFFSET at its
-     *        own level or inside one of its set operands — the shape MySQL
+     *        own level or inside one of its set operands, the shape MySQL
      *        and MariaDB refuse inside IN (...)
      */
     public function __construct(

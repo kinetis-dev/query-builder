@@ -22,7 +22,7 @@ final class RowValuesTest extends TestCase
 {
     /**
      * A backed enum becomes its value, and only initialized public
-     * properties — readonly and asymmetric-visibility ones included — are
+     * properties (readonly and asymmetric-visibility ones included) are
      * read.
      */
     public function test_reads_initialized_public_properties(): void

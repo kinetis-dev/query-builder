@@ -194,7 +194,7 @@ final class QueryTest extends TestCase
      * The one test that actually matters for correctness, not just
      * structure: mixing where()/whereIn()/whereRaw() must produce bindings
      * in the exact order their "?" placeholders appear in the generated
-     * SQL — not merely the right values in any order.
+     * SQL, not merely the right values in any order.
      */
     public function test_mixed_where_clauses_produce_bindings_in_the_exact_sql_order(): void
     {
@@ -323,7 +323,7 @@ final class QueryTest extends TestCase
     /**
      * update() and delete() compile the table and the WHERE clause and
      * nothing else, so any other clause the caller accumulated is
-     * refused rather than dropped — dropping one widens the statement to
+     * refused rather than dropped; dropping one widens the statement to
      * every row the WHERE clause alone matches. The spy recording zero
      * calls proves the refusal happens before the link is reached.
      *
@@ -501,7 +501,7 @@ final class QueryTest extends TestCase
     }
 
     /**
-     * extractInsertedId() just forwards SqlResult::getLastInsertId() —
+     * extractInsertedId() just forwards SqlResult::getLastInsertId():
      * a MySQL UNSIGNED BIGINT id past PHP_INT_MAX must pass through
      * exactly as its own canonical decimal string, never coerced.
      */
@@ -513,9 +513,9 @@ final class QueryTest extends TestCase
     }
 
     /**
-     * The end-to-end path — Query::insertGetId() through the real
+     * The end-to-end path (Query::insertGetId() through the real
      * dialect, against a real BufferedSqlResult carrying a MySQL
-     * UNSIGNED BIGINT id past PHP_INT_MAX — must return the exact
+     * UNSIGNED BIGINT id past PHP_INT_MAX) must return the exact
      * preserved string unchanged, not a lossily-cast, silently wrong
      * int.
      */
@@ -816,7 +816,7 @@ final class QueryTest extends TestCase
     /**
      * cursorPaginate() owns the ordering, limit and offset of the query
      * it runs, so any of the three set beforehand is rejected before the
-     * database is touched — the spy recording zero calls is that proof.
+     * database is touched; the spy recording zero calls is that proof.
      * An order is rejected whichever column it names, the cursor column
      * included, since a compiled order fragment cannot be told apart
      * from a conflicting one. limit(0) is rejected like any other limit:
@@ -980,7 +980,7 @@ final class QueryTest extends TestCase
      * A listed projection that already delivers the cursor column's row
      * key is left as the caller wrote it: selecting the column a second
      * time would duplicate it, and the strip that follows removes the
-     * key whatever put it there — taking the caller's own value with it.
+     * key whatever put it there, taking the caller's own value with it.
      * A wildcard expands to the column under either spelling, and a
      * qualified `orders.id` arrives under the same bare `id` key an
      * unqualified one would.
@@ -1032,7 +1032,7 @@ final class QueryTest extends TestCase
     }
     /**
      * A qualified cursor column is reported by both MySQL and Postgres
-     * under its bare name, which a join can collide with — so it is
+     * under its bare name, which a join can collide with, so it is
      * additionally selected under the caller-supplied alias, appended to
      * whatever projection they already asked for rather than replacing
      * it.
@@ -1051,7 +1051,7 @@ final class QueryTest extends TestCase
 
     /**
      * A cursor alias must never be what turns an untouched wildcard into
-     * an explicit projection — compileSelectColumns() drops the default
+     * an explicit projection: compileSelectColumns() drops the default
      * "*" once something explicit exists, and the alias is appended
      * after that rule rather than through it.
      */
@@ -1069,27 +1069,27 @@ final class QueryTest extends TestCase
 
     /**
      * Guessing a row key for a qualified column is what silently lost a
-     * same-named application column, so it is refused instead — with the
+     * same-named application column, so it is refused instead, with the
      * message naming the parameter that settles it.
      */
     public function test_cursor_paginate_refuses_a_qualified_column_with_no_alias(): void
     {
         $this->expectException(InvalidPaginationException::class);
         // The complete message, not a substring: a partial assertion
-        // leaves the rest of the sentence — including the suggested
-        // alias it derives — free to rot unnoticed.
+        // leaves the rest of the sentence (including the suggested
+        // alias it derives) free to rot unnoticed.
         $this->expectExceptionMessage(
             'cursorPaginate() needs a $cursorAlias for the qualified cursor column "orders.id": both MySQL and '
             . 'Postgres report it under its bare name, which another selected column of that name would '
-            . 'silently overwrite in the returned row. Pass a name nothing else in the projection uses — '
-            . "cursorAlias: 'orders_id', say.",
+            . 'silently overwrite in the returned row. Pass a name nothing else in the projection uses '
+            . "(cursorAlias: 'orders_id', say).",
         );
 
         new Query(new SpyMysqlLink())->table('orders')->cursorPaginate(20, null, cursorColumn: 'orders.id');
     }
 
     /**
-     * The cursor comes out of the same result as the delivered rows —
+     * The cursor comes out of the same result as the delivered rows:
      * one query, never two, which is what makes it impossible for the
      * cursor to name a row the caller was not handed. Asserted on the
      * recorded call count as much as on the value.
@@ -1134,9 +1134,9 @@ final class QueryTest extends TestCase
     }
 
     /**
-     * A collision is destructive rather than confusing — the appended
+     * A collision is destructive rather than confusing (the appended
      * cursor takes the key, and the cleanup that removes the alias
-     * removes the caller's own column with it — and nothing after the
+     * removes the caller's own column with it), and nothing after the
      * query can notice, since the key is present either way. The half of
      * it that is visible from the builder is refused before any SQL
      * runs.
@@ -1171,7 +1171,7 @@ final class QueryTest extends TestCase
 
     /**
      * A wildcard is not a column the builder can read, so it must not be
-     * mistaken for one — rejecting on its presence would refuse every
+     * mistaken for one; rejecting on its presence would refuse every
      * default projection.
      */
     public function test_cursor_paginate_does_not_mistake_a_wildcard_for_a_colliding_column(): void
@@ -1186,7 +1186,7 @@ final class QueryTest extends TestCase
     /**
      * An alias the projection swallowed (a caller who picked a name
      * something else already claims) leaves no key to read the cursor
-     * from — a clear error rather than a silently null cursor.
+     * from: a clear error rather than a silently null cursor.
      */
     public function test_cursor_paginate_throws_when_the_alias_is_missing_from_the_returned_row(): void
     {

@@ -8,9 +8,9 @@ use Kinetis\Persistence\Contract\SqlResult;
 
 /**
  * Every spelling Query needs that differs between the MySQL family
- * (MySQL 9.7, MariaDB 11.4) and PostgreSQL 18. Everything else — "?"
+ * (MySQL 9.7, MariaDB 11.4) and PostgreSQL 18. Everything else ("?"
  * placeholders, joins, set operations, CTEs, exclusive lock clauses,
- * affected-row counts — is written once in Query.
+ * affected-row counts) is written once in Query.
  */
 interface Dialect
 {
@@ -70,7 +70,7 @@ interface Dialect
      * A ready-to-inline SQL literal for $value, or null when $value
      * should be bound as a real "?" parameter instead. Only values whose
      * literal form is charset- and state-independent are ever inlined
-     * (ints, bools) — strings always bind, so no connection state is
+     * (ints, bools); strings always bind, so no connection state is
      * needed here and none is taken.
      */
     public function literalFor(mixed $value): ?string;

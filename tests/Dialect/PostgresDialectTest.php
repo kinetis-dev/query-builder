@@ -22,7 +22,7 @@ final class PostgresDialectTest extends TestCase
 
     public function test_null_float_and_string_are_never_inlined(): void
     {
-        // Same policy as MySqlDialect — strings always bind through the
+        // Same policy as MySqlDialect: strings always bind through the
         // driver's real server-side parameters.
         $dialect = new PostgresDialect();
 

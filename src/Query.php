@@ -18,13 +18,13 @@ use Kinetis\QueryBuilder\Exception\QueryBuilderException;
 
 /**
  * A thin, parameterized SQL query builder over the SQL MySQL 9.7,
- * MariaDB 11.4 and PostgreSQL 18 share — not an ORM. No relationships,
+ * MariaDB 11.4 and PostgreSQL 18 share, not an ORM. No relationships,
  * no migrations, no change-tracking, no save()-on-a-model. One class
  * serves every target through the Kinetis\Persistence\Contract\SqlLink
  * family; the spellings that differ are isolated in Dialect.
  *
- * $link accepts a plain driver client *or* an in-flight SqlTransaction —
- * both implement SqlLink — so a Query composes directly inside
+ * $link accepts a plain driver client *or* an in-flight SqlTransaction
+ * (both implement SqlLink), so a Query composes directly inside
  * TransactionGuard::transaction()'s callback with no transaction concept
  * of its own. A row lock is the one feature that requires the latter.
  *
@@ -120,8 +120,8 @@ final class Query
 
     /**
      * cursorPaginate()'s own filter, kept apart from $wheres so
-     * compileWhere() can emit it as `(existing predicate) AND column > ?`
-     * — appended to the flat list instead, an OR in the caller's own
+     * compileWhere() can emit it as `(existing predicate) AND column > ?`.
+     * If it were appended to the flat list instead, an OR in the caller's own
      * predicate would bind tighter than the cursor and leave it applying
      * to the last OR arm alone.
      *
@@ -194,15 +194,15 @@ final class Query
      * $link->execute() is the shared, dialect-aware path: it resolves
      * this class's own "?" bindings by position and, through
      * persistence's scanner, treats "??" as the escape for a literal
-     * "?" — needed for PostgreSQL's own jsonb "?"/"?|"/"?&" operators,
+     * "?", needed for PostgreSQL's own jsonb "?"/"?|"/"?&" operators,
      * lexically identical to a bind placeholder where they appear.
      * $link->query() carries no such shared placeholder or escape
      * handling at all, so what a raw "?" it receives means is left to
      * the driver underneath rather than to any contract Kinetis defines
-     * — driver-dependent behavior this class must not rely on. A query
+     * (driver-dependent behavior this class must not rely on). A query
      * with nothing to bind and no raw "?" therefore takes query(), and
      * one whose parameters are all safe to write into the SQL text
-     * may — see inlineLiterals(), which decides on the driver rather
+     * may; see inlineLiterals(), which decides on the driver rather
      * than on this class.
      *
      * Every "?" this class emits itself has exactly one binding pushed at
@@ -210,7 +210,7 @@ final class Query
      * A "?" in raw SQL text breaks that: it may be a PostgreSQL jsonb
      * operator rather than a placeholder, written "??" so persistence's
      * scanner can tell the two apart, so $hasRawQuestionMark sends the
-     * whole statement to execute() rather than guessing — even with zero
+     * whole statement to execute() rather than guessing, even with zero
      * bound parameters, since only execute() runs that scanner. query()
      * gives no such guarantee: the verified PDO PostgreSQL driver parses
      * a bare "?" as a placeholder itself and turns "??" into a literal
@@ -233,7 +233,7 @@ final class Query
     }
 
     /**
-     * Returns null — bind instead — for any value Dialect::literalFor()
+     * Returns null (bind instead) for any value Dialect::literalFor()
      * will not write as a literal.
      *
      * @param list<mixed> $params
@@ -331,7 +331,7 @@ final class Query
      * layered code can add to a projection it did not choose. A different
      * logical projection is a different Query. Nothing is deduplicated,
      * a call without arguments appends nothing, and one argument is one
-     * identifier — select('a, b') names a column of that whole spelling,
+     * identifier: select('a, b') names a column of that whole spelling,
      * select('a', 'b') names two.
      */
     public function select(string ...$columns): static
@@ -576,7 +576,7 @@ final class Query
     }
 
     /**
-     * A join whose ON clause is every predicate $on adds — column
+     * A join whose ON clause is every predicate $on adds: column
      * comparisons, bound values, groups, subqueries.
      *
      * @param Closure(Conditions): mixed $on
@@ -742,7 +742,7 @@ final class Query
      * An exclusive row lock on the selected rows until the transaction
      * ends. Admitted only on get(), first(), value() and pluck() of a
      * Query built on an active SqlTransaction, over one table or inner
-     * joins — see assertLockIsPortable().
+     * joins; see assertLockIsPortable().
      */
     public function lockForUpdate(LockWait $wait = LockWait::Wait): static
     {
@@ -852,7 +852,7 @@ final class Query
     /**
      * The number of rows the query returns, ignoring its order, limit and
      * offset. A distinct, grouped, HAVING or set-operation query is counted
-     * by its logical result rows — see compileAggregate().
+     * by its logical result rows; see compileAggregate().
      */
     public function count(): int
     {
@@ -927,7 +927,7 @@ final class Query
     }
 
     /**
-     * Cursor-based pagination: no COUNT(*), no page number — advances by
+     * Cursor-based pagination: no COUNT(*), no page number. It advances by
      * the last row's own $cursorColumn value instead of an offset, so
      * rows inserted/deleted between calls can't shift results the way
      * offset pagination's page N can.
@@ -953,7 +953,7 @@ final class Query
      *
      * Rows are fetched as plain arrays regardless of $dtoClass, so the
      * next cursor is read off the real column name and out of the same
-     * result as the delivered rows — never a second query, which a write
+     * result as the delivered rows, never a second query, which a write
      * landing between the two could leave naming a row the caller never
      * received.
      *
@@ -1114,7 +1114,7 @@ final class Query
      * Rejects a $cursorAlias that a column the caller listed themselves
      * already answers to, before any SQL runs. The appended cursor takes
      * that column's key in the row, and the cleanup that removes the
-     * alias removes the caller's field with it — silently, since the key
+     * alias removes the caller's field with it, silently, since the key
      * is present either way.
      *
      * This sees the listed columns only: `select('t.row_cursor')` claims
@@ -1122,8 +1122,8 @@ final class Query
      * report a qualified column under its last segment. Two projected
      * names stay the caller's own precondition: a wildcard's contents,
      * which need column metadata SqlResult does not carry, and the
-     * result name of a select expression — selectAs()'s alias as much as
-     * one buried in a selectRaw() — which the expression list keeps as
+     * result name of a select expression (selectAs()'s alias as much as
+     * one buried in a selectRaw()), which the expression list keeps as
      * rendered SQL rather than a name to compare.
      *
      * @param list<string> $selectColumns
@@ -1142,8 +1142,8 @@ final class Query
     }
 
     /**
-     * Whether the listed columns already deliver $cursorColumn — always
-     * unqualified here — under its own row key, which decides both the
+     * Whether the listed columns already deliver $cursorColumn (always
+     * unqualified here) under its own row key, which decides both the
      * column cursorPaginate() adds and the cleanup that removes it. A
      * projected name is read exactly as
      * {@see assertAliasIsFreeInProjection()} reads it: a listed
@@ -1151,7 +1151,7 @@ final class Query
      * wildcard of either spelling expands to columns no name here can
      * be compared against, so it counts as carrying the column. Adding
      * one of those a second time would duplicate it, and the strip that
-     * follows removes the key whatever put it there — the caller's own
+     * follows removes the key whatever put it there, the caller's own
      * value with it. A wildcard over a table without the column is
      * caught after the query by {@see nextCursorFromRow()}.
      *
@@ -1360,7 +1360,7 @@ final class Query
 
         if ($values === []) {
             throw new InvalidArgumentException(
-                'update() needs at least one column — an empty array compiles to invalid SQL '
+                'update() needs at least one column: an empty array compiles to invalid SQL '
                 . '("UPDATE t SET  WHERE ...").',
             );
         }
@@ -1442,7 +1442,7 @@ final class Query
 
         if ($values === []) {
             throw new InvalidArgumentException(
-                "{$method} needs at least one column — an empty array compiles to invalid SQL "
+                "{$method} needs at least one column: an empty array compiles to invalid SQL "
                 . '("INSERT INTO t () VALUES ()"). Pass the columns you want set to their default '
                 . 'values explicitly if that\'s the intent; this class has no DEFAULT VALUES shorthand.',
             );
@@ -1670,7 +1670,7 @@ final class Query
 
     /**
      * The select as one query expression: its body, its set operations
-     * and — when $outer — the ORDER BY, LIMIT and OFFSET of the whole
+     * and, when $outer, the ORDER BY, LIMIT and OFFSET of the whole
      * result. Never the WITH clause or the lock, so a snapshot, an
      * aggregate and exists() can embed exactly this.
      */
@@ -1789,7 +1789,7 @@ final class Query
 
     /**
      * The bare wildcard and a qualified one ("orders.*") both stay
-     * unquoted on their "*" segment — quoteIdentifier() would otherwise
+     * unquoted on their "*" segment; quoteIdentifier() would otherwise
      * quote it as a literal column named "*" (`` `orders`.`*` `` on
      * MySQL), which the server rejects outright rather than expanding to
      * every column, since that is a different thing to ask for.
@@ -1828,7 +1828,7 @@ final class Query
     /**
      * UPDATE and DELETE compile the table and the WHERE clause, nothing
      * else. A query with no predicate at all matches every row, and any
-     * other accumulated state would be dropped from the statement —
+     * other accumulated state would be dropped from the statement,
      * turning a mutation the caller narrowed with a join, limit or lock
      * into one that matches every row the WHERE clause alone allows. Both
      * are refused instead. A deliberate whole-table statement, like a

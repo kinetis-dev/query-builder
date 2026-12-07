@@ -9,7 +9,7 @@ use Kinetis\Persistence\Contract\SqlTransaction;
 use LogicException;
 
 /**
- * Records every query()/execute() call — the whole point of the spy
+ * Records every query()/execute() call, the whole point of the spy
  * links, which exist to observe *which* of the two Query::run() chose and
  * with what final SQL, not just to satisfy a constructor's type.
  *
