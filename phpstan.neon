@@ -3,6 +3,13 @@ parameters:
     paths:
         - src
         - tests/Fixtures/PortableTransactionCallback.php
+    ignoreErrors:
+        # RowMapper's memo holds one immutable mapper per DTO class: the
+        # class name and the plan its constructor gives, never row,
+        # connection or request data. See RowMapper's class docblock.
+        -
+            identifier: kinetis.noStaticProperties
+            path: src/RowMapper.php
 
 services:
     -

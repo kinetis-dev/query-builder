@@ -16,15 +16,24 @@ use ReflectionParameter;
  * reads the column of exactly its name; other columns are ignored, and a
  * missing column leaves an optional parameter to its declared default.
  *
- * for() reflects and validates the class once and keeps only that
- * immutable plan on the instance. Nothing is cached beyond it: Query
- * builds one mapper per result set, so no class metadata outlives the
- * read that needed it.
+ * for() reflects and validates a class on its first call and returns the
+ * same mapper for that class from then on. A mapper holds only the class
+ * name and the parameter plan derived from its constructor: names,
+ * optionality, nullability, the admitted scalar type and the backed enum
+ * class. map() reads them and the row it is given and writes nothing, so
+ * one mapper serves every result set, connection and request in the
+ * process. The memo grows with the set of mapped classes; a class
+ * for() refuses is not memoised, so it is refused the same way each time.
  *
  * @template T of object
  */
 final class RowMapper
 {
+    /**
+     * @var array<class-string, self<object>>
+     */
+    private static array $mappers = [];
+
     /**
      * @param class-string<T> $class
      * @param list<array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null}> $parameters
@@ -41,6 +50,18 @@ final class RowMapper
      * @throws RowMappingException for a class or constructor parameter outside the admitted domain
      */
     public static function for(string $class): self
+    {
+        /** @var self<TObject> */
+        return self::$mappers[$class] ??= self::build($class);
+    }
+
+    /**
+     * @template TObject of object
+     * @param class-string<TObject> $class
+     * @return self<TObject>
+     * @throws RowMappingException for a class or constructor parameter outside the admitted domain
+     */
+    private static function build(string $class): self
     {
         $reflection = new ReflectionClass($class);
 
@@ -68,19 +89,30 @@ final class RowMapper
     public function map(array $row): object
     {
         $arguments = [];
+        // Arguments pass by position, in constructor order, until a
+        // column is missing. From then on string keys spread as named
+        // arguments, so the omitted optional parameter takes its declared
+        // default and PHP matches by name only past that point.
+        $named = false;
 
         foreach ($this->parameters as $parameter) {
             $name = $parameter['name'];
 
             if (array_key_exists($name, $row)) {
-                $arguments[$name] = $this->convert($parameter, $row[$name]);
+                $value = $this->convert($parameter, $row[$name]);
+
+                if ($named) {
+                    $arguments[$name] = $value;
+                } else {
+                    $arguments[] = $value;
+                }
             } elseif (!$parameter['optional']) {
                 throw RowMappingException::missingColumn($this->class, $name);
+            } else {
+                $named = true;
             }
         }
 
-        // String keys spread as named arguments, so an omitted optional
-        // parameter takes its declared default.
         return new ($this->class)(...$arguments);
     }
 

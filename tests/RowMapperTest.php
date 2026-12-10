@@ -11,6 +11,7 @@ use DomainException;
 use Iterator;
 use Kinetis\QueryBuilder\Exception\RowMappingException;
 use Kinetis\QueryBuilder\RowMapper;
+use Kinetis\QueryBuilder\Tests\Fixtures\ArticleRow;
 use Kinetis\QueryBuilder\Tests\Fixtures\ArticleStatus;
 use Kinetis\QueryBuilder\Tests\Fixtures\InvariantRow;
 use Kinetis\QueryBuilder\Tests\Fixtures\NoConstructorRow;
@@ -147,6 +148,76 @@ final class RowMapperTest extends TestCase
         self::assertSame('default', $row->string);
         self::assertSame(5, $row->int);
         self::assertSame(ArticleStatus::Draft, $row->status);
+    }
+
+    public function test_a_missing_column_between_present_ones_takes_its_default_and_the_rest_map_by_name(): void
+    {
+        $row = RowMapper::for(TypedRow::class)->map([
+            'string' => 'text',
+            'int' => '3',
+            'bool' => 1,
+            'status' => 'published',
+            'priority' => 2,
+            'nullableInt' => null,
+            'mixed' => ['kept'],
+            'untyped' => 'u',
+        ]);
+
+        self::assertSame('text', $row->string);
+        self::assertSame(3, $row->int);
+        self::assertSame(0.0, $row->float);
+        self::assertTrue($row->bool);
+        self::assertSame(ArticleStatus::Published, $row->status);
+        self::assertSame(Priority::High, $row->priority);
+        self::assertNull($row->nullableInt);
+        self::assertSame(['kept'], $row->mixed);
+        self::assertSame('u', $row->untyped);
+    }
+
+    public function test_for_returns_one_mapper_per_class_that_maps_identically_on_every_call(): void
+    {
+        $row = ['id' => '7', 'title' => 'Hello', 'status' => 'published', 'summary' => null, 'author_id' => '3', 'slug' => 'hello'];
+        $first = RowMapper::for(ArticleRow::class);
+        $second = RowMapper::for(ArticleRow::class);
+
+        self::assertSame($first, $second);
+        self::assertEquals($first->map($row), $second->map($row));
+        self::assertEquals(
+            new ArticleRow(7, 'Hello', ArticleStatus::Published, null, 3, 'hello'),
+            $second->map($row),
+        );
+    }
+
+    public function test_two_classes_keep_independent_mappers(): void
+    {
+        $articles = RowMapper::for(ArticleRow::class);
+        $typed = RowMapper::for(TypedRow::class);
+
+        self::assertNotSame($articles, $typed);
+        self::assertInstanceOf(
+            ArticleRow::class,
+            RowMapper::for(ArticleRow::class)->map(['id' => 1, 'title' => 't', 'status' => 'draft', 'summary' => null, 'author_id' => null, 'slug' => 's']),
+        );
+        self::assertSame(5, RowMapper::for(TypedRow::class)->map(['int' => 5])->int);
+
+        $this->expectException(RowMappingException::class);
+        $this->expectExceptionMessage('The row has no "title" column');
+        RowMapper::for(ArticleRow::class)->map(['id' => 1, 'int' => 5]);
+    }
+
+    public function test_a_refused_definition_is_refused_on_every_call(): void
+    {
+        foreach ([1, 2] as $call) {
+            try {
+                RowMapper::for(Countable::class);
+                self::fail("for() was expected to throw on call {$call}.");
+            } catch (RowMappingException $e) {
+                self::assertSame(
+                    'RowMapper cannot map rows onto ' . Countable::class . ': it cannot be instantiated.',
+                    $e->getMessage(),
+                );
+            }
+        }
     }
 
     public function test_a_missing_column_without_a_default_is_refused(): void
