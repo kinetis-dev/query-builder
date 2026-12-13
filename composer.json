@@ -16,8 +16,8 @@
         "infection/infection": "^0.35.15",
         "kinetis/framework": "dev-main",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.35.0"
+        "phpunit/phpunit": "^13.5.2",
+        "vimeo/psalm": "^7.38.0"
     },
     "autoload": {
         "psr-4": {
