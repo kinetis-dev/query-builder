@@ -1097,7 +1097,7 @@ final class Query
             return null;
         }
 
-        $lastRow = $rows[array_key_last($rows)];
+        $lastRow = array_last($rows);
 
         // Catches a cursor column that never reached the result at all,
         // which would otherwise report a silently null cursor. Not a
