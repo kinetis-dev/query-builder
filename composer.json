@@ -13,11 +13,11 @@
         "kinetis/persistence": "dev-main"
     },
     "require-dev": {
-        "infection/infection": "^0.35.15",
+        "infection/infection": "^0.35.16",
         "kinetis/framework": "dev-main",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.2",
-        "vimeo/psalm": "^7.38.0"
+        "phpunit/phpunit": "^13.5.4",
+        "vimeo/psalm": "^7.45.1"
     },
     "autoload": {
         "psr-4": {
