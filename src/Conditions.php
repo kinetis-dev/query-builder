@@ -33,6 +33,17 @@ final class Conditions
 
     private const array BOOLEANS = ['AND', 'OR'];
 
+    /**
+     * Each allowed operator and boolean keyed by its own spelling: the
+     * form a call almost always passes, which is already what
+     * normalising it would return, so a lookup answers it without
+     * trimming and upper-casing. Any other spelling goes through the
+     * normalising check.
+     */
+    private const array EXACT_OPERATORS = ['=' => true, '!=' => true, '<>' => true, '<' => true, '<=' => true, '>' => true, '>=' => true, 'LIKE' => true, 'NOT LIKE' => true];
+
+    private const array EXACT_BOOLEANS = ['AND' => true, 'OR' => true];
+
     /** @var list<array{boolean: 'AND'|'OR', sql: string, params: list<mixed>}> */
     private array $predicates = [];
 
@@ -357,6 +368,10 @@ final class Conditions
 
     private static function assertAllowedOperator(string $operator): string
     {
+        if (isset(self::EXACT_OPERATORS[$operator])) {
+            return $operator;
+        }
+
         $normalized = strtoupper(trim($operator));
 
         if (!in_array($normalized, self::OPERATORS, true)) {
@@ -373,6 +388,11 @@ final class Conditions
      */
     private static function assertAllowedBoolean(string $boolean): string
     {
+        if (isset(self::EXACT_BOOLEANS[$boolean])) {
+            /** @var 'AND'|'OR' $boolean */
+            return $boolean;
+        }
+
         $normalized = strtoupper(trim($boolean));
 
         if (!in_array($normalized, self::BOOLEANS, true)) {

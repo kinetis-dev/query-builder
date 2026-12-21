@@ -66,6 +66,32 @@ final class QueryTest extends TestCase
         PortableTransactionCallback::query(new UnmarkedSqlTransaction());
     }
 
+    /**
+     * first() runs with a limit of one and leaves the caller's own limit,
+     * and so the caller's SQL, as it was, including when compiling throws.
+     */
+    public function test_first_leaves_the_builders_limit_as_it_was(): void
+    {
+        $link = new SpyMysqlLink();
+        $query = new Query($link)->table('users')->where('id', '>', 1)->limit(5);
+
+        $query->first();
+
+        self::assertSame('SELECT * FROM `users` WHERE `id` > 1 LIMIT 1', $link->calls[0]->sql);
+        self::assertSame('SELECT * FROM `users` WHERE `id` > ? LIMIT 5', $query->toSelectSql()->sql);
+
+        $locked = new Query(new SpyMysqlTransaction())->table('users')->distinct()->limit(5)->lockForUpdate();
+
+        try {
+            $locked->first();
+            self::fail('A lock combined with distinct() must be refused.');
+        } catch (QueryBuilderException) {
+            // expected
+        }
+
+        self::assertSame(5, new \ReflectionProperty(Query::class, 'limitValue')->getValue($locked));
+    }
+
     public function test_select_with_specific_columns_quotes_each_one(): void
     {
         $compiled = $this->mysql()->table('users')->select('id', 'email')->toSelectSql();

@@ -29,6 +29,52 @@ final class PredicateTest extends TestCase
     }
 
     /** Flat, `a AND b OR c AND d` would bind by SQL precedence instead of by the groups written. */
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function operatorSpellings(): iterable
+    {
+        foreach (['=', '!=', '<>', '<', '<=', '>', '>=', 'LIKE', 'NOT LIKE'] as $operator) {
+            yield $operator => [$operator, $operator];
+            yield "{$operator} padded and lower-cased" => [' ' . strtolower($operator) . "\t", $operator];
+        }
+    }
+
+    /**
+     * An operator is accepted in any case and padding and compiled in its
+     * canonical spelling, whether or not it was passed in that spelling.
+     */
+    #[DataProvider('operatorSpellings')]
+    public function test_an_allowed_operator_compiles_in_its_canonical_spelling(string $given, string $canonical): void
+    {
+        self::assertSame(
+            "SELECT * FROM `t` WHERE `a` {$canonical} ? OR `b` {$canonical} ?",
+            self::mysql()->table('t')->where('a', $given, 1)->where('b', $given, 2, ' or ')->toSelectSql()->sql,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function refusedSpellings(): iterable
+    {
+        $operators = '=, !=, <>, <, <=, >, >=, LIKE, NOT LIKE';
+
+        yield 'an unknown operator' => ['==', 'AND', "Operator \"==\" is not allowed. Use one of: {$operators}."];
+        yield 'an operator with inner padding' => ['NOT  LIKE', 'AND', "Operator \"NOT  LIKE\" is not allowed. Use one of: {$operators}."];
+        yield 'an unknown boolean' => ['=', 'XOR', 'Where boolean "XOR" is not allowed. Use one of: AND, OR.'];
+        yield 'a boolean with a trailing word' => ['=', 'AND NOT', 'Where boolean "AND NOT" is not allowed. Use one of: AND, OR.'];
+    }
+
+    #[DataProvider('refusedSpellings')]
+    public function test_a_spelling_outside_the_allowed_set_is_refused(string $operator, string $boolean, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        self::mysql()->table('t')->where('a', $operator, 1, $boolean);
+    }
+
     public function test_nested_groups_parenthesize_each_level(): void
     {
         $compiled = self::mysql()->table('articles')

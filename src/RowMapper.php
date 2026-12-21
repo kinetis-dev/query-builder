@@ -19,8 +19,9 @@ use ReflectionParameter;
  * for() reflects and validates a class on its first call and returns the
  * same mapper for that class from then on. A mapper holds only the class
  * name and the parameter plan derived from its constructor: names,
- * optionality, nullability, the admitted scalar type and the backed enum
- * class. map() reads them and the row it is given and writes nothing, so
+ * optionality, nullability, the admitted scalar type, the scalar type a
+ * value already passes as, unconverted, and the backed enum class. map()
+ * reads them and the row it is given and writes nothing, so
  * one mapper serves every result set, connection and request in the
  * process. The memo grows with the set of mapped classes; a class
  * for() refuses is not memoised, so it is refused the same way each time.
@@ -36,7 +37,7 @@ final class RowMapper
 
     /**
      * @param class-string<T> $class
-     * @param list<array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null}> $parameters
+     * @param list<array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null, exact: 'int'|'string'|'bool'|null}> $parameters
      */
     private function __construct(
         private readonly string $class,
@@ -99,7 +100,14 @@ final class RowMapper
             $name = $parameter['name'];
 
             if (array_key_exists($name, $row)) {
-                $value = $this->convert($parameter, $row[$name]);
+                $value = $row[$name];
+
+                // A value already of the parameter's own scalar type is
+                // what convert() would return for it, so it is used as
+                // it is, as is any value for a mixed parameter.
+                if ($parameter['type'] !== 'mixed' && get_debug_type($value) !== $parameter['exact']) {
+                    $value = $this->convert($parameter, $value);
+                }
 
                 if ($named) {
                     $arguments[$name] = $value;
@@ -118,7 +126,7 @@ final class RowMapper
 
     /**
      * @param class-string $class
-     * @return array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null}
+     * @return array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null, exact: 'int'|'string'|'bool'|null}
      */
     private static function plan(string $class, ReflectionParameter $parameter): array
     {
@@ -135,7 +143,7 @@ final class RowMapper
         $type = $parameter->getType();
         // isOptional() rather than isDefaultValueAvailable(): a default
         // declared before a required parameter is not one PHP applies.
-        $plan = ['name' => $name, 'optional' => $parameter->isOptional(), 'nullable' => true, 'type' => 'mixed', 'enum' => null];
+        $plan = ['name' => $name, 'optional' => $parameter->isOptional(), 'nullable' => true, 'type' => 'mixed', 'enum' => null, 'exact' => null];
 
         if ($type === null) {
             return $plan;
@@ -155,6 +163,9 @@ final class RowMapper
 
         if (in_array($typeName, ['mixed', 'string', 'int', 'float', 'bool'], true)) {
             $plan['type'] = $typeName;
+            // A float is checked for finiteness even when it is one, so
+            // only these three pass unconverted.
+            $plan['exact'] = in_array($typeName, ['string', 'int', 'bool'], true) ? $typeName : null;
 
             return $plan;
         }
@@ -173,7 +184,7 @@ final class RowMapper
     }
 
     /**
-     * @param array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null} $parameter
+     * @param array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null, exact: 'int'|'string'|'bool'|null} $parameter
      */
     private function convert(array $parameter, mixed $value): mixed
     {
@@ -237,7 +248,7 @@ final class RowMapper
     }
 
     /**
-     * @param array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null} $parameter
+     * @param array{name: string, optional: bool, nullable: bool, type: 'mixed'|'string'|'int'|'float'|'bool', enum: class-string<BackedEnum>|null, exact: 'int'|'string'|'bool'|null} $parameter
      */
     private static function expected(array $parameter): string
     {

@@ -38,10 +38,12 @@ use Kinetis\QueryBuilder\Exception\QueryBuilderException;
  * One instance is one query: table()/select()/where()/... accumulate on
  * $this and nothing resets between calls, so reusing one instance across
  * logically separate queries merges them into a single query. Always
- * `new Query($link)` for each distinct query. The terminals that add a
- * limit, projection, order or cursor filter apply it to a clone, and
- * __clone() copies the predicate state, so the caller's builder is
- * unchanged when they return. A Query passed as a subquery, CTE or set
+ * `new Query($link)` for each distinct query. first() compiles with a
+ * limit of one and puts the caller's limit back before it runs; the
+ * paginating terminals, which add a limit, projection, order or cursor
+ * filter, apply it to a clone, and __clone() copies the predicate state.
+ * Either way the caller's builder is unchanged when they return. A Query
+ * passed as a subquery, CTE or set
  * operand is compiled when it is attached: changing it afterwards does
  * not change this one.
  */
@@ -135,7 +137,8 @@ final class Query
     /** @var list<array{sql: string, params: list<mixed>}> */
     private array $groups = [];
 
-    private Conditions $havings;
+    /** Created by the first having(), orHaving() or havingRaw(): most queries have none. */
+    private ?Conditions $havings = null;
 
     /** @var list<array{sql: string, params: list<mixed>, isLimited: bool}> */
     private array $setOperations = [];
@@ -177,7 +180,6 @@ final class Query
         // this class, so it may compile another Query's private state.
         $this->capture = static fn (Query $query, string $method): Snapshot => $query->snapshot($dialect, $method);
         $this->wheres = new Conditions($dialect, $this->capture);
-        $this->havings = new Conditions($dialect, $this->capture);
     }
 
     /**
@@ -187,7 +189,10 @@ final class Query
     public function __clone()
     {
         $this->wheres = clone $this->wheres;
-        $this->havings = clone $this->havings;
+
+        if ($this->havings !== null) {
+            $this->havings = clone $this->havings;
+        }
     }
 
     /**
@@ -275,7 +280,7 @@ final class Query
 
     private function containsRawQuestionMark(): bool
     {
-        return $this->hasRawQuestionMark || $this->wheres->hasRawQuestionMark() || $this->havings->hasRawQuestionMark();
+        return $this->hasRawQuestionMark || $this->wheres->hasRawQuestionMark() || $this->havings?->hasRawQuestionMark() === true;
     }
 
     /**
@@ -647,14 +652,14 @@ final class Query
      */
     public function having(string $column, string $operator, mixed $value, string $boolean = 'AND'): static
     {
-        $this->havings->where($column, $operator, $value, $boolean);
+        $this->havingConditions()->where($column, $operator, $value, $boolean);
 
         return $this;
     }
 
     public function orHaving(string $column, string $operator, mixed $value): static
     {
-        $this->havings->orWhere($column, $operator, $value);
+        $this->havingConditions()->orWhere($column, $operator, $value);
 
         return $this;
     }
@@ -669,9 +674,19 @@ final class Query
             throw new InvalidArgumentException('havingRaw() needs a SQL fragment: an empty one compiles to an invalid HAVING clause.');
         }
 
-        $this->havings->whereRaw($sql, $params, $boolean);
+        $this->havingConditions()->whereRaw($sql, $params, $boolean);
 
         return $this;
+    }
+
+    private function havingConditions(): Conditions
+    {
+        return $this->havings ??= new Conditions($this->dialect, $this->capture);
+    }
+
+    private function hasHavings(): bool
+    {
+        return $this->havings !== null && !$this->havings->isEmpty();
     }
 
     public function orderBy(string $column, string $direction = 'ASC'): static
@@ -774,21 +789,9 @@ final class Query
      */
     public function get(?string $dtoClass = null): array
     {
-        if ($this->lock !== null && !($this->link instanceof SqlTransaction && $this->link->isActive())) {
-            throw QueryBuilderException::lockNeedsATransaction();
-        }
+        $mapper = $this->selectMapper($dtoClass);
 
-        $mapper = $dtoClass !== null ? RowMapper::for($dtoClass) : null;
-        $compiled = $this->toSelectSql();
-        $result = $this->run($compiled->sql, $compiled->params, $this->containsRawQuestionMark());
-
-        $rows = [];
-
-        foreach ($result as $row) {
-            $rows[] = $mapper !== null ? $mapper->map($row) : $row;
-        }
-
-        return $rows;
+        return $this->fetch($this->toSelectSql(), $mapper);
     }
 
     /**
@@ -798,10 +801,59 @@ final class Query
      */
     public function first(?string $dtoClass = null): object|array|null
     {
-        $one = clone $this;
-        $one->limitValue = 1;
+        $mapper = $this->selectMapper($dtoClass);
+        // Compiled with a limit of one and the caller's limit put back
+        // before anything can suspend, so the builder is unchanged when
+        // this returns, the way a limited clone would leave it, without
+        // copying it and its predicates.
+        $limit = $this->limitValue;
+        $this->limitValue = 1;
 
-        return $one->get($dtoClass)[0] ?? null;
+        try {
+            $compiled = $this->toSelectSql();
+        } finally {
+            $this->limitValue = $limit;
+        }
+
+        return $this->fetch($compiled, $mapper)[0] ?? null;
+    }
+
+    /**
+     * get()'s and first()'s checks ahead of compiling: a lock needs an
+     * active transaction, and a DTO class a mapper.
+     *
+     * @template T of object
+     * @param class-string<T>|null $dtoClass
+     * @return RowMapper<T>|null
+     */
+    private function selectMapper(?string $dtoClass): ?RowMapper
+    {
+        if ($this->lock !== null && !($this->link instanceof SqlTransaction && $this->link->isActive())) {
+            throw QueryBuilderException::lockNeedsATransaction();
+        }
+
+        return $dtoClass !== null ? RowMapper::for($dtoClass) : null;
+    }
+
+    /**
+     * Runs $compiled and returns its rows, each mapped by $mapper when
+     * there is one.
+     *
+     * @template T of object
+     * @param RowMapper<T>|null $mapper
+     * @return ($mapper is null ? list<array<string, mixed>> : list<T>)
+     */
+    private function fetch(CompiledQuery $compiled, ?RowMapper $mapper): array
+    {
+        $result = $this->run($compiled->sql, $compiled->params, $this->containsRawQuestionMark());
+
+        $rows = [];
+
+        foreach ($result as $row) {
+            $rows[] = $mapper !== null ? $mapper->map($row) : $row;
+        }
+
+        return $rows;
     }
 
     /**
@@ -1345,8 +1397,15 @@ final class Query
     {
         $this->assertLockIsPortable();
 
-        $with = $this->compileWith();
         $query = $this->compileQueryExpression(true);
+
+        // Without a CTE or a lock the query expression is the whole
+        // statement, so it is returned rather than copied into another.
+        if ($this->ctes === []) {
+            return $this->lock === null ? $query : new CompiledQuery($query->sql . $this->lock, $query->params);
+        }
+
+        $with = $this->compileWith();
 
         return new CompiledQuery($with->sql . $query->sql . ($this->lock ?? ''), [...$with->params, ...$query->params]);
     }
@@ -1636,14 +1695,14 @@ final class Query
     {
         $with = $this->compileWith();
 
-        if ($this->distinct || $this->groups !== [] || !$this->havings->isEmpty() || $this->setOperations !== []) {
+        if ($this->distinct || $this->groups !== [] || $this->hasHavings() || $this->setOperations !== []) {
             $inner = $this->compileQueryExpression(false);
             $query = new CompiledQuery(
                 "SELECT {$expression} AS aggregate FROM ({$inner->sql}) AS aggregate_source",
                 $inner->params,
             );
         } else {
-            $query = $this->compileBody(new CompiledQuery("{$expression} AS aggregate", []), false);
+            $query = $this->compileBody("{$expression} AS aggregate", [], false);
         }
 
         return new CompiledQuery($with->sql . $query->sql, [...$with->params, ...$query->params]);
@@ -1676,7 +1735,9 @@ final class Query
      */
     private function compileQueryExpression(bool $outer): CompiledQuery
     {
-        $body = $this->compileBody($this->compileSelectColumns(), $this->distinct);
+        $projectionParams = [];
+        $projection = $this->compileSelectColumns($projectionParams);
+        $body = $this->compileBody($projection, $projectionParams, $this->distinct);
         $sql = $body->sql;
         $params = $body->params;
 
@@ -1709,10 +1770,12 @@ final class Query
         return new CompiledQuery($sql . $this->dialect->limitOffset($this->limitValue, $this->offsetValue), $params);
     }
 
-    private function compileBody(CompiledQuery $projection, bool $distinct): CompiledQuery
+    /**
+     * @param list<mixed> $params the projection's own bindings
+     */
+    private function compileBody(string $projection, array $params, bool $distinct): CompiledQuery
     {
-        $sql = 'SELECT ' . ($distinct ? 'DISTINCT ' : '') . $projection->sql . ' FROM ';
-        $params = $projection->params;
+        $sql = 'SELECT ' . ($distinct ? 'DISTINCT ' : '') . $projection . ' FROM ';
 
         if ($this->fromSub !== null) {
             $sql .= $this->fromSub['sql'];
@@ -1726,9 +1789,12 @@ final class Query
             array_push($params, ...$join['params']);
         }
 
-        $where = $this->compileWhere();
-        $sql .= $where->sql;
-        array_push($params, ...$where->params);
+        // A query without a predicate has no WHERE clause to compile.
+        if (!$this->wheres->isEmpty() || $this->cursorPredicate !== null) {
+            $where = $this->compileWhere();
+            $sql .= $where->sql;
+            array_push($params, ...$where->params);
+        }
 
         if ($this->groups !== []) {
             $sql .= ' GROUP BY ' . implode(', ', array_column($this->groups, 'sql'));
@@ -1738,7 +1804,7 @@ final class Query
             }
         }
 
-        if (!$this->havings->isEmpty()) {
+        if ($this->havings !== null && !$this->havings->isEmpty()) {
             $having = $this->havings->compile();
             $sql .= ' HAVING ' . $having->sql;
             array_push($params, ...$having->params);
@@ -1762,14 +1828,18 @@ final class Query
      * a caller reaching for selectRaw('COUNT(*) AS total') alone wants
      * exactly that, not also every column, while one who listed "*"
      * themselves keeps it in front of their expressions.
+     *
+     * Returns the SELECT list and appends its bindings to $params.
+     *
+     * @param list<mixed> $params
      */
-    private function compileSelectColumns(): CompiledQuery
+    private function compileSelectColumns(array &$params): string
     {
-        $expressions = array_map(
-            $this->compileSelectColumn(...),
-            $this->projectionIsUntouched() ? ['*'] : $this->selectColumns,
-        );
-        $params = [];
+        $expressions = [];
+
+        foreach ($this->projectionIsUntouched() ? ['*'] : $this->selectColumns as $column) {
+            $expressions[] = $this->compileSelectColumn($column);
+        }
 
         foreach ($this->selectExpressions as $expression) {
             $expressions[] = $expression['sql'];
@@ -1784,7 +1854,7 @@ final class Query
             $expressions[] = $this->cursorAliasExpression;
         }
 
-        return new CompiledQuery(implode(', ', $expressions), $params);
+        return implode(', ', $expressions);
     }
 
     /**
@@ -1878,7 +1948,7 @@ final class Query
             'select()/selectAs()/selectRaw()/selectSub()/selectExists()' => !$this->projectionIsUntouched(),
             'join()/leftJoin()/joinOn()/joinSub()/crossJoin()' => $this->joins !== [],
             'groupBy()/groupByRaw()' => $this->groups !== [],
-            'having()/orHaving()/havingRaw()' => !$this->havings->isEmpty(),
+            'having()/orHaving()/havingRaw()' => $this->hasHavings(),
             'union()/intersect()/except()' => $this->setOperations !== [],
             'orderBy()/orderByRaw()' => $this->orders !== [],
             'limit()' => $this->limitValue !== null,
@@ -1906,7 +1976,7 @@ final class Query
             'fromSub()' => $this->fromSub !== null,
             'distinct()' => $this->distinct,
             'groupBy()/groupByRaw()' => $this->groups !== [],
-            'having()/orHaving()/havingRaw()' => !$this->havings->isEmpty(),
+            'having()/orHaving()/havingRaw()' => $this->hasHavings(),
             'union()/intersect()/except()' => $this->setOperations !== [],
             'a LEFT or RIGHT join' => $this->hasJoin(static fn (array $join): bool => $join['type'] === 'LEFT' || $join['type'] === 'RIGHT'),
             'crossJoin()' => $this->hasJoin(static fn (array $join): bool => $join['type'] === 'CROSS'),
